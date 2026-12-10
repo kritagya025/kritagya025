@@ -1,18 +1,21 @@
 name: Update profile art
 
-# Refreshes the contribution graph + stats card SVGs daily from real data.
-# Runs daily, plus whenever you push to main, plus on-demand.
+# Refreshes the contribution graph + stats card SVGs every 4 hours from real data.
+# Runs on a 4-hour off-peak schedule, whenever you push to main, plus on-demand.
 
 "on":
   schedule:
-    - cron: '37 20 * * *'  # 02:07 AM IST (off-peak UTC primary)
-    - cron: '41 0 * * *'   # 06:11 AM IST (off-peak UTC backup)
+    - cron: '23 */4 * * *'  # Every 4 hours at :23 (off-peak UTC: 05:53, 09:53, 13:53, 17:53, 21:53, 01:53 IST)
   workflow_dispatch: {}
   push:
     branches: [main]
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-profile-art
+  cancel-in-progress: false
 
 jobs:
   heatmap:
@@ -24,10 +27,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Scrape real contribution data (no auth needed)
+      - name: Scrape real contribution data and profile stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/fetch_contributions.py
 
       - name: Render README cards (hero, tiles, activity, repos, green graph)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/render_readme_cards.py
 
       - name: Commit updated art

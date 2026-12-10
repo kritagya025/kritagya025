@@ -121,7 +121,7 @@ def svg(w, h, body, fonts, label, extra_css="", left=0, right=0, bottom=BOTTOM):
 def write(name, content):
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(content)
     print(f"wrote cards/{name} ({len(content) // 1024} KB)")
 
@@ -431,31 +431,85 @@ def heatmap(data):
                              f'Contribution graph: {data["total_contributions"]:,} contributions in the last year'))
 
 
-def repo_stars():
-    stars = {}
-    for name, *_ in REPOS:
-        url = f"https://api.github.com/repos/kritagya025/{name}"
+def _gh_headers():
+    headers = {
+        "User-Agent": "profile-readme-bot/1.0",
+        "Accept": "application/vnd.github+json",
+    }
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _cached_stars(name):
+    path = os.path.join(OUT, f"repo-{name}.svg")
+    if os.path.exists(path):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "profile-readme-bot/1.0"})
+            with open(path, "r", encoding="utf-8") as f:
+                m = re.search(r"★\s*(\d+)", f.read())
+                if m:
+                    return int(m.group(1))
+        except Exception:
+            pass
+    return 0
+
+
+def repo_stars(username):
+    """Fetch stargazer counts for featured repositories, falling back to cached SVGs on error."""
+    stars = {}
+    headers = _gh_headers()
+    for name, *_ in REPOS:
+        url = f"https://api.github.com/repos/{username}/{name}"
+        try:
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 stars[name] = data.get("stargazers_count", 0)
         except Exception:
-            stars[name] = 0
+            stars[name] = _cached_stars(name)
     return stars
+
+
+def sync_readme_alt(repos_label, commits_label):
+    """Keep README image alt attributes aligned with the generated tile counts."""
+    readme_path = os.path.join(ROOT, "README.md")
+    if not os.path.exists(readme_path):
+        return
+    with open(readme_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    updated = re.sub(r'alt="BACKEND:\s*[^"]*repos"', f'alt="BACKEND: {repos_label} repos"', src)
+    updated = re.sub(r'alt="DEVOPS:\s*[^"]*commits"', f'alt="DEVOPS: {commits_label} commits"', updated)
+    if updated != src:
+        with open(readme_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(updated)
+        print("updated README.md alt labels")
 
 
 if __name__ == "__main__":
     with open(DATA, "r", encoding="utf-8") as f:
         data = json.load(f)
 
+    username = data.get("username", "kritagya025")
+    repos_count = data.get("public_repos")
+    if repos_count is None:
+        try:
+            req = urllib.request.Request(f"https://api.github.com/users/{username}", headers=_gh_headers())
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                repos_count = json.loads(resp.read().decode("utf-8")).get("public_repos", 24)
+        except Exception:
+            repos_count = 24
+
+    repos_label = f"{repos_count}+"
+    commits_label = f'{data["total_contributions"]}+'
+
     # 1. Hero
     hero()
 
     # 2. Three World Tiles (matching Avi's Build, Brand, Learn layout)
-    tile("build", "BACKEND", TECH, "#ffffff", "24+", "repos",
+    tile("build", "BACKEND", TECH, "#ffffff", repos_label, "repos",
          "Scalable backend APIs, Spring Boot microservices, MySQL & MongoDB architecture.", 3.1, 0)
-    tile("brand", "DEVOPS", STUDIO, "#ffffff", "600+", "commits",
+    tile("brand", "DEVOPS", STUDIO, "#ffffff", commits_label, "commits",
          "Docker containers, automated CI/CD pipelines, Linux servers and cloud deployments.", 3.35, 1)
     tile("learn", "CONNECT", LEARN, INK, "B.Tech", "CSE",
          "KCC Institute of Technology (AKTU), Noida. Open for backend engineering opportunities.", 3.6, 2)
@@ -464,7 +518,7 @@ if __name__ == "__main__":
     activity(data)
 
     # 4. Featured Repositories
-    stars = repo_stars()
+    stars = repo_stars(username)
     for i, (name, desc, lang, color) in enumerate(REPOS):
         repo_card(i, name, desc, lang, color, stars.get(name, 0))
 
@@ -474,3 +528,6 @@ if __name__ == "__main__":
 
     # 6. Green heatmap
     heatmap(data)
+
+    # 7. Keep README alt text synced with live tile stats
+    sync_readme_alt(repos_label, commits_label)
