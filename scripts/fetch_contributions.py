@@ -104,28 +104,53 @@ def compute_longest_streak(days):
     return longest, longest_start, longest_end
 
 
-def fetch_public_repos(fallback=None):
-    """Fetch public repository count from the GitHub REST API, keeping fallback on failure."""
-    url = f"https://api.github.com/users/{USERNAME}"
+def _gh_headers(token=None):
     headers = {
         "User-Agent": "profile-readme-bot/1.0",
         "Accept": "application/vnd.github+json",
     }
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    tok = token or os.environ.get("PROFILE_STATS_TOKEN") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    return headers
+
+
+def fetch_repo_counts(fallback_public=None, fallback_total=None):
+    """Fetch public (and total owned when a PAT is provided) repository counts."""
+    public_repos = fallback_public
+    total_repos = None
+
     try:
-        req = urllib.request.Request(url, headers=headers)
+        req = urllib.request.Request(f"https://api.github.com/users/{USERNAME}", headers=_gh_headers())
         with urllib.request.urlopen(req, timeout=15) as resp:
             user_data = json.loads(resp.read().decode("utf-8"))
             if "public_repos" in user_data:
-                return int(user_data["public_repos"])
+                public_repos = int(user_data["public_repos"])
     except Exception as exc:
         print(f"warning: failed to fetch public_repos ({exc}); keeping fallback", file=sys.stderr)
-    return fallback
+
+    pat = os.environ.get("PROFILE_STATS_TOKEN") or os.environ.get("GH_TOKEN")
+    if pat:
+        try:
+            count, page = 0, 1
+            while True:
+                url = f"https://api.github.com/user/repos?per_page=100&affiliation=owner&page={page}"
+                req = urllib.request.Request(url, headers=_gh_headers(pat))
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    batch = json.loads(resp.read().decode("utf-8"))
+                count += len(batch)
+                if len(batch) < 100:
+                    break
+                page += 1
+            total_repos = count
+        except Exception as exc:
+            print(f"warning: failed to fetch total owned repos ({exc}); keeping fallback", file=sys.stderr)
+            total_repos = fallback_total
+
+    return public_repos, total_repos
 
 
-def build_data(days, public_repos=None):
+def build_data(days, public_repos=None, total_repos=None):
     total = sum(d["count"] for d in days)
     active_days = sum(1 for d in days if d["count"] > 0)
     best = max(days, key=lambda d: d["count"]) if days else {"date": "", "count": 0}
@@ -153,6 +178,8 @@ def build_data(days, public_repos=None):
     }
     if public_repos is not None:
         payload["public_repos"] = public_repos
+    if total_repos is not None:
+        payload["total_repos"] = total_repos
     return payload
 
 
@@ -170,9 +197,10 @@ if __name__ == "__main__":
             existing = None
 
     days = fetch_days()
-    prev_repos = existing.get("public_repos") if existing else None
-    public_repos = fetch_public_repos(fallback=prev_repos)
-    data = build_data(days, public_repos=public_repos)
+    prev_public = existing.get("public_repos") if existing else None
+    prev_total = existing.get("total_repos") if existing else None
+    public_repos, total_repos = fetch_repo_counts(fallback_public=prev_public, fallback_total=prev_total)
+    data = build_data(days, public_repos=public_repos, total_repos=total_repos)
 
     if existing and _content_key(existing) == _content_key(data):
         # Avoid noisy commits when no stats or daily counts changed
@@ -184,4 +212,5 @@ if __name__ == "__main__":
     print(f"wrote {OUT_PATH}: {data['total_contributions']} contributions, "
           f"current streak {data['current_streak']['length']}, "
           f"longest streak {data['longest_streak']['length']}, "
-          f"public repos {data.get('public_repos')}")
+          f"public repos {data.get('public_repos')}, "
+          f"total repos {data.get('total_repos')}")

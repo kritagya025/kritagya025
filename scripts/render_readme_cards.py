@@ -313,8 +313,8 @@ REPOS = [
     ("Event-Booking-System", "Event management, seat allocation, and booking workflow with Spring Boot.", "Java", STUDIO),
     ("URL_SHORTNER-LinkPluse-", "High-performance URL shortener with analytics and backend architecture.", "JavaScript", LEARN),
     ("student-management", "Full-featured CRUD system for academic records & student information.", "Java", TECH),
-    ("Expense-Tracker", "Personal finance tracking, categorised budgeting, and spending analytics.", "Java", STUDIO),
-    ("disaster-coordination-system", "Emergency response coordination tooling and disaster resource dispatch.", "Java", LEARN),
+    ("Expense-Tracker", "Personal finance tracking, categorised budgeting, and spending analytics.", "HTML", STUDIO),
+    ("disaster-coordination-system", "Emergency response coordination tooling and disaster resource dispatch.", "CSS", LEARN),
 ]
 
 
@@ -436,7 +436,7 @@ def _gh_headers():
         "User-Agent": "profile-readme-bot/1.0",
         "Accept": "application/vnd.github+json",
     }
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    token = os.environ.get("PROFILE_STATS_TOKEN") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
     return headers
@@ -455,20 +455,23 @@ def _cached_stars(name):
     return 0
 
 
-def repo_stars(username):
-    """Fetch stargazer counts for featured repositories, falling back to cached SVGs on error."""
-    stars = {}
+def repo_meta(username):
+    """Fetch stargazer counts and primary languages for featured repositories."""
+    meta = {}
     headers = _gh_headers()
-    for name, *_ in REPOS:
+    for name, _, default_lang, _ in REPOS:
         url = f"https://api.github.com/repos/{username}/{name}"
         try:
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                stars[name] = data.get("stargazers_count", 0)
+                info = json.loads(resp.read().decode("utf-8"))
+                meta[name] = (
+                    info.get("stargazers_count", 0),
+                    info.get("language") or default_lang,
+                )
         except Exception:
-            stars[name] = _cached_stars(name)
-    return stars
+            meta[name] = (_cached_stars(name), default_lang)
+    return meta
 
 
 def sync_readme_alt(repos_label, commits_label):
@@ -491,16 +494,19 @@ if __name__ == "__main__":
         data = json.load(f)
 
     username = data.get("username", "kritagya025")
-    repos_count = data.get("public_repos")
-    if repos_count is None:
-        try:
-            req = urllib.request.Request(f"https://api.github.com/users/{username}", headers=_gh_headers())
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                repos_count = json.loads(resp.read().decode("utf-8")).get("public_repos", 24)
-        except Exception:
-            repos_count = 24
+    if data.get("total_repos") is not None:
+        repos_label = str(data["total_repos"])
+    else:
+        repos_count = data.get("public_repos")
+        if repos_count is None:
+            try:
+                req = urllib.request.Request(f"https://api.github.com/users/{username}", headers=_gh_headers())
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    repos_count = json.loads(resp.read().decode("utf-8")).get("public_repos", 15)
+            except Exception:
+                repos_count = 15
+        repos_label = f"{repos_count}+"
 
-    repos_label = f"{repos_count}+"
     commits_label = f'{data["total_contributions"]}+'
 
     # 1. Hero
@@ -518,9 +524,10 @@ if __name__ == "__main__":
     activity(data)
 
     # 4. Featured Repositories
-    stars = repo_stars(username)
-    for i, (name, desc, lang, color) in enumerate(REPOS):
-        repo_card(i, name, desc, lang, color, stars.get(name, 0))
+    meta = repo_meta(username)
+    for i, (name, desc, default_lang, color) in enumerate(REPOS):
+        stars, lang = meta.get(name, (0, default_lang))
+        repo_card(i, name, desc, lang, color, stars)
 
     # 5. Section titles (dark & light modes)
     section_title("What I'm", "coding", "dark")

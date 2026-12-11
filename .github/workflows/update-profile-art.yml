@@ -36,11 +36,13 @@ jobs:
       - name: Scrape real contribution data and profile stats
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROFILE_STATS_TOKEN: ${{ secrets.PROFILE_STATS_TOKEN }}
         run: python scripts/fetch_contributions.py
 
       - name: Render README cards (hero, tiles, activity, repos, green graph)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROFILE_STATS_TOKEN: ${{ secrets.PROFILE_STATS_TOKEN }}
         run: python scripts/render_readme_cards.py
 
       - name: Commit updated art
