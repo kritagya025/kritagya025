@@ -309,24 +309,28 @@ def activity(data):
 # ---- 4 · repo cards -----------------------------------------------------------
 REPO_W, REPO_H = 880 / 3 - 8, 176
 REPOS = [
-    ("KeyVault", "Secure management and handling of sensitive credentials & access keys.", "Java", TECH),
-    ("Event-Booking-System", "Event management, seat allocation, and booking workflow with Spring Boot.", "Java", STUDIO),
-    ("URL_SHORTNER-LinkPluse-", "High-performance URL shortener with analytics and backend architecture.", "JavaScript", LEARN),
-    ("student-management", "Full-featured CRUD system for academic records & student information.", "Java", TECH),
-    ("Expense-Tracker", "Personal finance tracking, categorised budgeting, and spending analytics.", "HTML", STUDIO),
-    ("disaster-coordination-system", "Emergency response coordination tooling and disaster resource dispatch.", "CSS", LEARN),
+    ("KeyVault", "Secure management and handling of sensitive credentials & access keys.", "Java", TECH, None),
+    ("Event-Booking-System", "Event management, seat allocation, and booking workflow with Spring Boot.", "Java", STUDIO, None),
+    ("URL_SHORTNER-LinkPluse-", "High-performance URL shortener with analytics and backend architecture.", "JavaScript", LEARN, None),
+    ("distributed-workflow-orchestrator", "Distributed DAG workflow orchestrator with Spring Boot, PostgreSQL & Redis.", "Java", TECH, "in progress"),
+    ("Expense-Tracker", "Personal finance tracking, categorised budgeting, and spending analytics.", "HTML", STUDIO, None),
+    ("disaster-coordination-system", "Emergency response coordination tooling and disaster resource dispatch.", "CSS", LEARN, None),
 ]
 
 
-def repo_card(i, name, desc, lang, color, stars):
+def repo_card(i, name, desc, lang, color, stars, status=None):
     pos = i % 3
     delay = 4.6 + i * 0.12
-    meta = f"{lang}  ·  ★ {stars}" if stars else f"{lang}  ·  live"
+    title_size = 13 if len(name) >= 30 else (15 if len(name) >= 26 else 17)
+    if status:
+        meta = f"{lang}  ·  {status}  ·  ★ {stars}" if stars else f"{lang}  ·  {status}"
+    else:
+        meta = f"{lang}  ·  ★ {stars}" if stars else f"{lang}  ·  live"
     body = f"""
 <rect width="{REPO_W}" height="{REPO_H}" rx="14" fill="{PAPER}"/>
 <g class="r" {d(delay)}>
   <rect x="24" y="30" width="8" height="8" rx="2" fill="{color}"/>
-  <text x="40" y="39" font-family="{SANS}" font-weight="600" font-size="17" fill="{INK}">{escape(name)}</text>
+  <text x="40" y="39" font-family="{SANS}" font-weight="600" font-size="{title_size}" fill="{INK}">{escape(name)}</text>
   {text_lines(24, 72, wrap(desc, 34), 21, f'font-family="{SANS}" font-size="14" fill="{INK_SOFT}"')}
   <text x="24" y="{REPO_H - 24}" font-family="{MONO}" font-size="12" fill="{MUTED}">{escape(meta)}</text>
 </g>
@@ -459,7 +463,7 @@ def repo_meta(username):
     """Fetch stargazer counts and primary languages for featured repositories."""
     meta = {}
     headers = _gh_headers()
-    for name, _, default_lang, _ in REPOS:
+    for name, _, default_lang, _, _ in REPOS:
         url = f"https://api.github.com/repos/{username}/{name}"
         try:
             req = urllib.request.Request(url, headers=headers)
@@ -525,9 +529,9 @@ if __name__ == "__main__":
 
     # 4. Featured Repositories
     meta = repo_meta(username)
-    for i, (name, desc, default_lang, color) in enumerate(REPOS):
+    for i, (name, desc, default_lang, color, status) in enumerate(REPOS):
         stars, lang = meta.get(name, (0, default_lang))
-        repo_card(i, name, desc, lang, color, stars)
+        repo_card(i, name, desc, lang, color, stars, status=status)
 
     # 5. Section titles (dark & light modes)
     section_title("What I'm", "coding", "dark")
