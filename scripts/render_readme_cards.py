@@ -499,7 +499,7 @@ if __name__ == "__main__":
 
     username = data.get("username", "kritagya025")
     if data.get("total_repos") is not None:
-        repos_label = str(data["total_repos"])
+        repos_label = f'{data["total_repos"]}+'
     else:
         repos_count = data.get("public_repos")
         if repos_count is None:

@@ -118,7 +118,7 @@ def _gh_headers(token=None):
 def fetch_repo_counts(fallback_public=None, fallback_total=None):
     """Fetch public (and total owned when a PAT is provided) repository counts."""
     public_repos = fallback_public
-    total_repos = None
+    total_repos = fallback_total
 
     try:
         req = urllib.request.Request(f"https://api.github.com/users/{USERNAME}", headers=_gh_headers())
@@ -145,7 +145,8 @@ def fetch_repo_counts(fallback_public=None, fallback_total=None):
             total_repos = count
         except Exception as exc:
             print(f"warning: failed to fetch total owned repos ({exc}); keeping fallback", file=sys.stderr)
-            total_repos = fallback_total
+    elif total_repos is not None and public_repos is not None:
+        total_repos = max(total_repos, public_repos)
 
     return public_repos, total_repos
 
