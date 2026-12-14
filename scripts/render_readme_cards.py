@@ -440,7 +440,7 @@ def _gh_headers():
         "User-Agent": "profile-readme-bot/1.0",
         "Accept": "application/vnd.github+json",
     }
-    token = os.environ.get("PROFILE_STATS_TOKEN") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
     return headers
@@ -498,20 +498,17 @@ if __name__ == "__main__":
         data = json.load(f)
 
     username = data.get("username", "kritagya025")
-    if data.get("total_repos") is not None:
-        repos_label = f'{data["total_repos"]}+'
-    else:
-        repos_count = data.get("public_repos")
-        if repos_count is None:
-            try:
-                req = urllib.request.Request(f"https://api.github.com/users/{username}", headers=_gh_headers())
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    repos_count = json.loads(resp.read().decode("utf-8")).get("public_repos", 15)
-            except Exception:
-                repos_count = 15
-        repos_label = f"{repos_count}+"
+    repos_count = data.get("public_repos")
+    if repos_count is None:
+        try:
+            req = urllib.request.Request(f"https://api.github.com/users/{username}", headers=_gh_headers())
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                repos_count = json.loads(resp.read().decode("utf-8")).get("public_repos", 15)
+        except Exception:
+            repos_count = 15
 
-    commits_label = f'{data["total_contributions"]}+'
+    repos_label = str(repos_count)
+    commits_label = str(data["total_contributions"])
 
     # 1. Hero
     hero()
