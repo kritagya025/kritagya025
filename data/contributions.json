@@ -1,11 +1,11 @@
 {
   "username": "kritagya025",
-  "generated_at": "2027-01-02T01:54:43Z",
+  "generated_at": "2027-01-02T07:41:23Z",
   "range": {
     "start": "2025-12-28",
     "end": "2027-01-02"
   },
-  "total_contributions": 884,
+  "total_contributions": 883,
   "active_days": 178,
   "avg_per_active_day": 5.0,
   "current_streak": {
@@ -73,7 +73,7 @@
     },
     {
       "month": "2026-12",
-      "total": 137
+      "total": 136
     },
     {
       "month": "2027-01",
@@ -1908,8 +1908,8 @@
     },
     {
       "date": "2026-12-28",
-      "count": 5,
-      "level": 2
+      "count": 4,
+      "level": 1
     },
     {
       "date": "2026-12-29",
@@ -1937,5 +1937,5 @@
       "level": 1
     }
   ],
-  "public_repos": 17
+  "public_repos": 16
 }
